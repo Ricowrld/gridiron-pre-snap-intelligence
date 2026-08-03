@@ -27,8 +27,16 @@ class TargetReceiverResult(BaseModel):
     motion: str | None = None
 
 
+class CalibrationRequest(BaseModel):
+    los_y_pixel: float | None = None
+    snap_frame: int | None = None
+    end_frame: int | None = None
+    pixels_per_yard: float | None = None
+
+
 class PlayAnalysisResponse(BaseModel):
     play_id: str
+    snap_frame: int | None = None
     formation: FormationResult
     target_receiver: TargetReceiverResult
     motion_event: MotionEvent
