@@ -1,6 +1,6 @@
 # Gridiron Pre-Snap Intelligence
 
-> Computer-vision MVP for analysing American-football sideline film before the snap.
+> Automation for analysing American-football sideline film before the snap.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue)](https://python.org) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green)](https://fastapi.tiangolo.com) [![Next.js 14](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
