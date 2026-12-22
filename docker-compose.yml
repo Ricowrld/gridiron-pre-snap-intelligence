@@ -8,6 +8,7 @@ services:
       - ./backend:/app
       - ./artifacts:/artifacts
     environment:
+      - GRIDIRON_ARTIFACT_DIR=/artifacts
       - DATABASE_URL=sqlite:///./gridiron.db
   web:
     build: ./frontend

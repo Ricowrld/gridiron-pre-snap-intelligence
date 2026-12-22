@@ -5,14 +5,13 @@ import logging
 import uuid
 from pathlib import Path
 
-import numpy as np
-
 from app.core.config import DetectionConfig, TrackingConfig, AnalysisConfig, ARTIFACT_DIR
 from app.schemas.play import (
     AlertItem,
     FormationResult as FormationSchema,
     MotionEvent as MotionSchema,
     PlayAnalysisResponse,
+    PlayerSample,
     TargetReceiverResult,
 )
 from app.vision.detector import Detector
@@ -45,6 +44,7 @@ def run_pipeline(
     clip_path: Path,
     play_id: str,
     target_wr_track_id: int | None = None,
+    snap_frame: int | None = None,
 ) -> PlayAnalysisResponse:
     det_cfg = DetectionConfig()
     trk_cfg = TrackingConfig()
@@ -52,7 +52,8 @@ def run_pipeline(
 
     los = _load_los(play_id)
     detector = Detector(det_cfg)
-    tracker = ByteTrackWrapper(trk_cfg)
+    if snap_frame is not None:
+        los.snap_frame = snap_frame
 
     try:
         import cv2
@@ -63,32 +64,47 @@ def run_pipeline(
         return _empty_response(play_id)
 
     all_frame_detections: list[list] = []
-    frame_idx = 0
-    sample_rate = max(1, int(fps / ana_cfg.fps_sample_rate))
-    snap_frame = los.snap_frame or 0
-    end_frame = los.end_frame or int(fps * ana_cfg.max_presnap_seconds)
-
-    # We only process frames in the pre-snap window
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        if frame_idx > end_frame:
-            break
-        if frame_idx % sample_rate == 0:
-            raw_dets = detector.infer(frame, frame_idx)
-            tracked_dets = tracker.update(raw_dets, frame)
-            enriched_dets = assign_team_clusters(tracked_dets, frame)
-            all_frame_detections.append(enriched_dets)
-        frame_idx += 1
-
-    cap.release()
+    samples: list[PlayerSample] = []
+    sample_rate = max(1, round(fps / ana_cfg.fps_sample_rate))
+    trk_cfg.frame_rate = max(1, round(fps / sample_rate))
+    tracker = ByteTrackWrapper(trk_cfg)
+    window = int(fps * ana_cfg.max_presnap_seconds)
+    # The snap is inclusive. A snap at frame zero is a legitimate calibration.
+    end_frame = los.snap_frame if los.snap_frame is not None else window
+    if los.end_frame is not None:
+        end_frame = min(end_frame, los.end_frame)
+    frame_idx = max(0, end_frame - window)
+    try:
+        if frame_idx and not cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx):
+            for _ in range(frame_idx):
+                if not cap.grab():
+                    break
+        while frame_idx <= end_frame:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            if (end_frame - frame_idx) % sample_rate == 0 or frame_idx == 0:
+                raw_dets = detector.infer(frame, frame_idx)
+                tracked_dets = tracker.update(raw_dets, frame)
+                enriched_dets = assign_team_clusters(tracked_dets, frame)
+                all_frame_detections.append(enriched_dets)
+                height, width = frame.shape[:2]
+                for det in enriched_dets:
+                    if det.class_name == "player" and det.track_id is not None:
+                        samples.append(PlayerSample(
+                            track_id=det.track_id, frame=frame_idx,
+                            x=min(1.0, max(0.0, det.cx / width)),
+                            y=min(1.0, max(0.0, det.foot_y / height)),
+                        ))
+            frame_idx += 1
+    finally:
+        cap.release()
 
     # Build track histories from all sampled frames
     histories = build_track_histories(all_frame_detections)
 
-    # Determine offensive players: team with more players on offense side of LOS
-    offensive_ids: set[int] = set()
+    # Existing offense heuristic for the web report. The desktop does not
+    # use team-cluster counts to infer a defensive shell.
     team_counts: dict[int, int] = {0: 0, 1: 0}
     for frame_dets in all_frame_detections:
         for det in frame_dets:
@@ -107,7 +123,7 @@ def run_pipeline(
 
     formation = classify_formation(offensive_players, los, ana_cfg)
     motion_events = detect_motion_events(histories, los, fps, ana_cfg, offensive_ids)
-    alerts = generate_possible_alerts(formation, motion_events, snap_frame, fps)
+    alerts = generate_possible_alerts(formation, motion_events, los.snap_frame, fps)
 
     # Annotated video
     annotated_path = ARTIFACT_DIR / f"{play_id}_annotated.mp4"
@@ -128,7 +144,8 @@ def run_pipeline(
 
     response = PlayAnalysisResponse(
         play_id=play_id,
-        snap_frame=snap_frame,
+        snap_frame=los.snap_frame,
+        player_samples=samples,
         formation=FormationSchema(
             label=formation.label,
             confidence=round(formation.confidence, 3),
@@ -210,10 +227,15 @@ def _empty_response(play_id: str) -> PlayAnalysisResponse:
     )
 
 
-async def analyse_uploaded_clip(video, target_wr_track_id: int | None = None) -> PlayAnalysisResponse:
+async def analyse_uploaded_clip(
+    video, target_wr_track_id: int | None = None, snap_frame: int | None = None,
+) -> PlayAnalysisResponse:
     import shutil
     play_id = f"play_{uuid.uuid4().hex[:8]}"
-    clip_path = ARTIFACT_DIR / f"{play_id}_{video.filename}"
+    suffix = Path(video.filename or "").suffix.lower()
+    if suffix not in {".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mkv"}:
+        suffix = ".mp4"
+    clip_path = ARTIFACT_DIR / f"{play_id}_film{suffix}"
     with clip_path.open("wb") as buffer:
         shutil.copyfileobj(video.file, buffer)
-    return run_pipeline(clip_path, play_id, target_wr_track_id)
+    return run_pipeline(clip_path, play_id, target_wr_track_id, snap_frame)

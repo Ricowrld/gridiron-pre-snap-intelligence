@@ -22,3 +22,7 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
+# Windows film room
+desktop/bin/
+*.gridiron.json

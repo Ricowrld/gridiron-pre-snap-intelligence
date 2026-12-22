@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class FormationResult(BaseModel):
@@ -34,6 +34,15 @@ class CalibrationRequest(BaseModel):
     pixels_per_yard: float | None = None
 
 
+class PlayerSample(BaseModel):
+    """Normalized bottom centre of a tracked player box on a source frame."""
+
+    track_id: int
+    frame: int = Field(ge=0)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+
 class PlayAnalysisResponse(BaseModel):
     play_id: str
     snap_frame: int | None = None
@@ -41,5 +50,6 @@ class PlayAnalysisResponse(BaseModel):
     target_receiver: TargetReceiverResult
     motion_event: MotionEvent
     alerts: list[AlertItem]
+    player_samples: list[PlayerSample] = Field(default_factory=list)
     report_path: str | None = None
     annotated_video_path: str | None = None

@@ -35,6 +35,7 @@ class TrackHistory:
         recent = self.positions[-window:]
         dists = [
             math.hypot(recent[i][1] - recent[i-1][1], recent[i][2] - recent[i-1][2])
+            / max(1, recent[i][0] - recent[i-1][0])
             for i in range(1, len(recent))
         ]
         return sum(dists) / len(dists) if dists else 0.0

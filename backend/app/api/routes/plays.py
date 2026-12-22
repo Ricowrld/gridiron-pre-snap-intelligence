@@ -18,8 +18,9 @@ router = APIRouter(prefix="/plays", tags=["plays"])
 async def analyse_play(
     video: UploadFile = File(...),
     target_wr_track_id: int | None = Form(default=None),
+    snap_frame: int | None = Form(default=None, ge=0),
 ):
-    return await analyse_uploaded_clip(video, target_wr_track_id)
+    return await analyse_uploaded_clip(video, target_wr_track_id, snap_frame)
 
 
 @router.post("/{play_id}/calibrate")

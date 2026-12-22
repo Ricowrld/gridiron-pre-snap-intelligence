@@ -1,12 +1,27 @@
 # Gridiron Pre-Snap Intelligence
 
-> Automation for analysing American-football sideline film before the snap.
+> Review American football film, mark crowded fronts and estimate the defensive coverage before the snap.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue)](https://python.org) [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green)](https://fastapi.tiangolo.com) [![Next.js 14](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 ---
 
-## Architecture
+## Windows film room
+
+The Windows app opens local film, supports independent tags for overlapping linemen, follows marks forward or backward, and estimates coverage from safety, corner and motion cues. You can open it without a model. The detector is an optional connection to the original API.
+
+Build and launch in PowerShell 7 from the repository root on 64-bit Windows with .NET Framework 4.8.
+
+```powershell
+.\desktop\build.ps1 -Test
+.\desktop\bin\Gridiron.exe
+```
+
+Open **Practice** for an editable rep. **D** adds a lineman on every click, including at an occupied position. **S** pins the snap. Use the right panel to review a coverage estimate and verify it after the snap.
+
+See the [Windows guide](desktop/README.md) for tracking, calibration, limitations and shortcuts.
+
+## Web architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -54,7 +69,7 @@
 
 ---
 
-## Quick start
+## Web quick start
 
 ### 1 — Clone and enter
 
@@ -100,11 +115,11 @@ npm run dev
 ## API reference
 
 ### POST `/api/plays/analyse`
-Upload a clip and run the full pre-snap pipeline.
+Upload a clip and run the pre-snap pipeline. Optionally include a zero-based `snap_frame` form value. Analysis samples up to eight seconds through that frame. The response includes `player_samples` with track ID, source frame and normalized foot coordinates for the desktop editor.
 
 ```bash
 curl -X POST http://localhost:8000/api/plays/analyse \
-  -F "video=@my_clip.mp4"
+  -F "video=@my_clip.mp4" -F "snap_frame=142"
 ```
 
 ### POST `/api/plays/{play_id}/calibrate`

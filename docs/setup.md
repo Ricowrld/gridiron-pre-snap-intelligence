@@ -1,4 +1,6 @@
-# Setup guide
+# Web setup guide
+
+For the standalone executable, see the [Windows guide](../desktop/README.md).
 
 ## Prerequisites
 
@@ -56,8 +58,8 @@ npm run dev
 ## Workflow
 
 1. Upload a sideline clip via the dashboard or API.
-2. Use `POST /api/plays/{play_id}/calibrate` to store LOS y-pixel and snap frame.
-3. The pipeline auto-runs; retrieve results with `GET /api/plays/{play_id}/report`.
+2. Include `snap_frame` in the initial analysis request to bound the pre-snap window. The calibration endpoint stores metadata for an existing play. It does not rerun the pipeline.
+3. Retrieve results with `GET /api/plays/{play_id}/report`.
 4. Download the annotated MP4 from the artifacts directory.
 
 ## GPU acceleration
